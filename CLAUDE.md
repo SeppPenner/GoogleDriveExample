@@ -37,7 +37,7 @@ screenshots and no `.github` folder.
 dotnet build src/GoogleDriveExample.sln
 ```
 
-- Single target framework `net9.0-windows`, no multi-targeting. `RuntimeIdentifiers` is `win-x64`.
+- Single target framework `net10.0-windows`, no multi-targeting. `RuntimeIdentifiers` is `win-x64`.
 - All build properties live directly in `GoogleDriveExample.csproj`. There is **no**
   `Directory.Build.props` in this repository.
 - `TreatWarningsAsErrors` is enabled, so every warning breaks the build, NuGet warnings (`NU****`)
@@ -104,6 +104,10 @@ Do not silently "clean up" these, they are existing behaviour:
   arguments themselves. All of that is public API of an example that people copy, it stays.
 - **`RuntimeIdentifiers win-x64` in a library.** Nothing here is architecture specific, the property
   only limits what a `dotnet publish -r` of a consumer could pick. It is harmless, leave it.
+- **No `Microsoft.Win32.Registry` package.** `GetMimeType` reads the MIME type of a file extension
+  from `HKEY_CLASSES_ROOT`, but the package that used to provide that API was dropped in version
+  1.0.8.0. `Microsoft.Win32.Registry.dll` is part of the `Microsoft.NETCore.App` shared framework,
+  the `-windows` target framework is what makes it visible. Do not add the package back.
 - **AppVeyor badge without CI in the repository.** `README.md` links an AppVeyor build that is
   configured outside of this repository. There is no `.github` folder and no pipeline file here.
 - **`src/GoogleDriveExample.sln.DotSettings`** is tracked and holds nothing but a ReSharper user
