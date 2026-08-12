@@ -17,73 +17,90 @@ GoogleDriveExample is an assembly/ library on how to work with the Google.Apis.D
 ```csharp
 public void Test()
 {
-    ICustomGDriveService _service = new CustomGDriveService();
-    _service.xy //See the interface section for more information
+    ICustomGDriveService service = new CustomGDriveService();
+
+    // Both events are plain EventHandlers, so the arguments are cast by the subscriber.
+    service.OnUploadProgressChanged += (sender, eventArgs) =>
+    {
+        var progress = (UploadProgressChangedEventArgs)eventArgs;
+        Console.WriteLine($"{progress.FileName}: {progress.GetSentBytes()} bytes sent, {progress.GetStatus()}.");
+    };
+
+    service.OnUploadSuccessful += (sender, eventArgs) =>
+    {
+        var finished = (UploadFinishedEventArgs)eventArgs;
+        Console.WriteLine($"{finished.GetStatus()} was uploaded.");
+    };
+
+    // Opens the consent screen in the browser on the first call and stores the token afterwards.
+    var driveService = service.GetDriveService(clientId, clientSecret, userName);
+
+    Console.WriteLine($"{service.GetQuotaUsed(driveService)} of {service.GetQuotaTotal(driveService)} bytes are used.");
+
+    // Everybody who gets the returned link can read the uploaded file.
+    var rootFolderId = service.GetRootFolderId(driveService);
+    var link = service.UploadToGDrive(driveService, @"C:\Temp\Test.txt", rootFolderId);
+    Console.WriteLine(link);
 }
 ```
 
 ## Interface ICustomGDriveService
 ```csharp
-using System;
-using Google.Apis.Drive.v3;
-using GoogleDriveExample.Implementation;
+namespace GoogleDriveExample.Interfaces;
 
-namespace GoogleDriveExample.Interfaces
+/// <summary>
+///     The Google <see cref="CustomGDriveService" /> interface.
+/// </summary>
+public interface ICustomGDriveService
 {
     /// <summary>
-    ///     The Google <see cref="CustomGDriveService" /> class
+    ///     Called when the upload process is changed.
     /// </summary>
-    public interface ICustomGDriveService
-    {
-        /// <summary>
-        ///     Gets the used quota of the account
-        /// </summary>
-        /// <param name="service">The <see cref="DriveService" /> that is needed</param>
-        /// <returns>The used quota of the account</returns>
-        long GetQuotaUsed(DriveService service);
+    event EventHandler? OnUploadProgressChanged;
 
-        /// <summary>
-        ///     Gets the total quota (is 15 GB) of the account
-        /// </summary>
-        /// <param name="service">The <see cref="DriveService" /> that is needed</param>
-        /// <returns>The total quota of the account</returns>
-        long GetQuotaTotal(DriveService service);
+    /// <summary>
+    ///     Called when the upload process is finished.
+    /// </summary>
+    event EventHandler? OnUploadSuccessful;
 
-        /// <summary>
-        ///     Uploads a file to GDrive with "everone that has the link can read the file" rights
-        /// </summary>
-        /// <param name="service">The <see cref="DriveService" /> that is needed</param>
-        /// <param name="uploadFile">The File that should be uploaded</param>
-        /// <param name="parent">The parent folder</param>
-        /// <returns>The download link to the file</returns>
-        string UploadToGDrive(DriveService service, string uploadFile, string parent);
+    /// <summary>
+    ///     Gets the used quota of the account.
+    /// </summary>
+    /// <param name="service">The <see cref="DriveService" /> that is needed.</param>
+    /// <returns>The used quota of the account.</returns>
+    long GetQuotaUsed(DriveService service);
 
-        /// <summary>
-        ///     Gets the root folder id of the account
-        /// </summary>
-        /// <param name="service">The <see cref="DriveService" /> that is needed</param>
-        /// <returns>The root folder id for the account</returns>
-        string GetRootFolderId(DriveService service);
+    /// <summary>
+    ///     Gets the total quota (is 15 GB) of the account.
+    /// </summary>
+    /// <param name="service">The <see cref="DriveService" /> that is needed.</param>
+    /// <returns>The total quota of the account.</returns>
+    long GetQuotaTotal(DriveService service);
 
-        /// <summary>
-        ///     Gets the <see cref="DriveService" /> needed in the methods above
-        /// </summary>
-        /// <param name="clientId">The client id that needs to be set inside the Google account (API-Key)</param>
-        /// <param name="clientSecret">The client secret/ password</param>
-        /// <param name="userName">The client username</param>
-        /// <returns>The <see cref="DriveService" /> needed to authenticate the above methods</returns>
-        DriveService GetDriveService(string clientId, string clientSecret, string userName);
+    /// <summary>
+    ///     Uploads a file to GDrive with "everyone that has the link can read the file" rights.
+    /// </summary>
+    /// <param name="service">The <see cref="DriveService" /> that is needed.</param>
+    /// <param name="uploadFile">The File that should be uploaded.</param>
+    /// <param name="parent">The parent folder.</param>
+    /// <returns>The download link to the file.</returns>
+    string UploadToGDrive(DriveService service, string uploadFile, string parent);
 
-        /// <summary>
-        ///     Called when the upload process is changed
-        /// </summary>
-        event EventHandler OnUploadProgessChanged;
+    /// <summary>
+    ///     Gets the root folder id of the account.
+    /// </summary>
+    /// <param name="service">The <see cref="DriveService" /> that is needed.</param>
+    /// <returns>The root folder id for the account.</returns>
+    string GetRootFolderId(DriveService service);
 
-        /// <summary>
-        ///     Called when the upload process is finished
-        /// </summary>
-        event EventHandler OnUploadSuccessfull;
-    }
+    /// <summary>
+    ///     Gets the <see cref="DriveService" /> needed in the methods above.
+    /// </summary>
+    /// <param name="clientId">The client id that needs to be set inside the Google account (API-Key).</param>
+    /// <param name="clientSecret">The client secret/ password.</param>
+    /// <param name="userName">The client username.</param>
+    /// <returns>The <see cref="DriveService" /> needed to authenticate the above methods.</returns>
+    DriveService GetDriveService(string clientId, string clientSecret, string userName);
 }
 ```
 
