@@ -89,15 +89,7 @@ public sealed class CustomGDriveService : ICustomGDriveService
     /// <seealso cref="ICustomGDriveService"/>
     public long GetQuotaUsed(DriveService service)
     {
-        var ag = new AboutResource.GetRequest(service) { Fields = StorageQuota };
-        var response = ag.Execute();
-
-        if (response.StorageQuota.Usage.HasValue)
-        {
-            return response.StorageQuota.Usage.Value;
-        }
-
-        return -1;
+        return GetStorageQuota(service)?.Usage ?? -1;
     }
 
     /// <inheritdoc cref="ICustomGDriveService"/>
@@ -109,15 +101,7 @@ public sealed class CustomGDriveService : ICustomGDriveService
     /// <seealso cref="ICustomGDriveService"/>
     public long GetQuotaTotal(DriveService service)
     {
-        var ag = new AboutResource.GetRequest(service) { Fields = StorageQuota };
-        var response = ag.Execute();
-
-        if (response.StorageQuota.Limit.HasValue)
-        {
-            return response.StorageQuota.Limit.Value;
-        }
-
-        return -1;
+        return GetStorageQuota(service)?.Limit ?? -1;
     }
 
     /// <inheritdoc cref="ICustomGDriveService"/>
@@ -131,13 +115,25 @@ public sealed class CustomGDriveService : ICustomGDriveService
     /// <seealso cref="ICustomGDriveService"/>
     public string UploadToGDrive(DriveService service, string uploadFile, string parent)
     {
-        var byteArray = IOFile.ReadAllBytes(uploadFile);
-        var stream = new MemoryStream(byteArray);
+        var fileName = Path.GetFileName(uploadFile);
+        using var stream = IOFile.OpenRead(uploadFile);
         var request = service.Files.Create(this.GetBody(uploadFile, parent), stream, GetMimeType(uploadFile));
-        request.ProgressChanged += this.UploadProgressChanged;
+        request.ProgressChanged += progress => this.UploadProgressChanged(progress, fileName);
         request.ResponseReceived += this.UploadSuccessful;
-        request.Upload();
+        var uploadResult = request.Upload();
+
+        if (uploadResult.Status != UploadStatus.Completed)
+        {
+            throw new InvalidOperationException($"The upload of the file {uploadFile} failed.", uploadResult.Exception);
+        }
+
         var response = request.ResponseBody;
+
+        if (response is null)
+        {
+            throw new InvalidOperationException($"The upload of the file {uploadFile} returned no file data.");
+        }
+
         CreatePermissionForFile(service, response.Id);
         return $"{GoogleDriveUrl}{response.Id}";
     }
@@ -151,7 +147,7 @@ public sealed class CustomGDriveService : ICustomGDriveService
     /// <seealso cref="ICustomGDriveService"/>
     public string GetRootFolderId(DriveService service)
     {
-        return service.Files.Get(RootIdentifier).FileId;
+        return service.Files.Get(RootIdentifier).Execute().Id;
     }
 
     /// <inheritdoc cref="ICustomGDriveService"/>
@@ -172,6 +168,17 @@ public sealed class CustomGDriveService : ICustomGDriveService
             CancellationToken.None,
             new FileDataStore(Assembly.GetExecutingAssembly().FullName)).Result;
         return GetService(credential);
+    }
+
+    /// <summary>
+    /// Gets the storage quota of the account.
+    /// </summary>
+    /// <param name="service">The <see cref="DriveService" /> that is needed.</param>
+    /// <returns>The <see cref="About.StorageQuotaData"/> of the account or <c>null</c> if the account does not report one.</returns>
+    private static About.StorageQuotaData? GetStorageQuota(DriveService service)
+    {
+        var request = new AboutResource.GetRequest(service) { Fields = StorageQuota };
+        return request.Execute().StorageQuota;
     }
 
     /// <summary>
@@ -239,9 +246,13 @@ public sealed class CustomGDriveService : ICustomGDriveService
     /// Handles the upload progress changed event.
     /// </summary>
     /// <param name="progress">The progress.</param>
-    private void UploadProgressChanged(IUploadProgress progress)
+    /// <param name="fileName">The name of the uploaded file.</param>
+    private void UploadProgressChanged(IUploadProgress progress, string fileName)
     {
-        this.UploadProgressChanged(new UploadProgressChangedEventArgs(progress.Status, progress.BytesSent));
+        this.UploadProgressChanged(new UploadProgressChangedEventArgs(progress.Status, progress.BytesSent)
+        {
+            FileName = fileName
+        });
     }
 
     /// <summary>
@@ -282,14 +293,12 @@ public sealed class CustomGDriveService : ICustomGDriveService
     {
         var extension = Path.GetExtension(fileName);
 
-        if (extension is null)
+        if (string.IsNullOrWhiteSpace(extension))
         {
             return DefaultMimeType;
         }
 
-        var ext = extension.ToLower();
-        var regKey = Registry.ClassesRoot.OpenSubKey(ext);
-
-        return regKey?.GetValue(ContentType)?.ToString() ?? DefaultMimeType;
+        using var registryKey = Registry.ClassesRoot.OpenSubKey(extension.ToLowerInvariant());
+        return registryKey?.GetValue(ContentType)?.ToString() ?? DefaultMimeType;
     }
 }
