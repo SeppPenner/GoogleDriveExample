@@ -1,5 +1,6 @@
 # Change history
 
+* **Version 1.0.8.0 (2026-08-12)** : Updated nuget packages, moved to Net 10.0, added a test project, fixed the root folder id, the MIME type lookup and the error handling of the upload.
 * **Version 1.0.7.0 (2025-01-07)** : Updated Nuget packages, added audit mode, moved to Net9.0.
 * **Version 1.0.6.0 (2024-01-03)** : Updated nuget packages, moved to Net 8.0.
 * **Version 1.0.5.0 (2022-11-21)** : Updated nuget packages, moved to Net 7.0.
