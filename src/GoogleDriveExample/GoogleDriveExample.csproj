@@ -21,4 +21,9 @@
         <PackageReference Include="Google.Apis.Drive.v3" Version="1.75.0.4218" />
     </ItemGroup>
 
+    <ItemGroup>
+        <!-- The test project reaches the internal MIME type lookup through this. -->
+        <InternalsVisibleTo Include="GoogleDriveExample.Tests" />
+    </ItemGroup>
+
 </Project>

@@ -10,9 +10,10 @@ project is a thin wrapper with events for the upload progress. The repository is
 is **not** published as a NuGet package: no `GeneratePackageOnBuild`, no push script, no installer.
 Consumers copy the classes or reference the project.
 
-One solution `src/GoogleDriveExample.sln` with exactly one project:
+One solution `src/GoogleDriveExample.sln` with exactly two projects:
 
 - `src/GoogleDriveExample/GoogleDriveExample.csproj`, `OutputType` `Library`, the actual code.
+- `src/GoogleDriveExample.Tests/GoogleDriveExample.Tests.csproj`, MSTest, added in version 1.0.8.0.
 
 Layout inside `src/GoogleDriveExample`:
 
@@ -26,6 +27,15 @@ Layout inside `src/GoogleDriveExample`:
   the two events of the service.
 - `GlobalUsings.cs`: all usings of the project, including the aliases `GoogleFile` and `IOFile`.
 
+Layout inside `src/GoogleDriveExample.Tests`:
+
+- `MimeTypeTests.cs`: the default for a file without extension, for an empty file name and for an unknown
+  extension, plus the two spellings of an extension and the Turkish culture.
+- `UploadFinishedEventArgsTests.cs` and `UploadProgressChangedEventArgsTests.cs`: what the constructors
+  store, the empty file name of a fresh `UploadProgressChangedEventArgs` and that both types are
+  `EventArgs`.
+- `GlobalUsings.cs`: all usings of the test project.
+
 Repository root: `README.md` (the only user documentation, with the usage sample and a copy of the
 interface), `Changelog.md`, `License.txt` (MIT), `.gitattributes` and `.gitignore`. The
 `.editorconfig` sits in `src`, not in the root. There is no `Updating.md`, no `HowToUse.md`, no
@@ -37,11 +47,16 @@ screenshots and no `.github` folder.
 dotnet build src/GoogleDriveExample.sln
 ```
 
-- Single target framework `net10.0-windows`, no multi-targeting. `RuntimeIdentifiers` is `win-x64`.
-- All build properties live directly in `GoogleDriveExample.csproj`. There is **no**
-  `Directory.Build.props` in this repository.
-- `TreatWarningsAsErrors` is enabled, so every warning breaks the build, NuGet warnings (`NU****`)
-  from restore included. A clean build reports zero warnings, keep it that way.
+```powershell
+dotnet test src/GoogleDriveExample.sln
+```
+
+- Single target framework `net10.0-windows` in both projects, no multi-targeting.
+  `RuntimeIdentifiers` is `win-x64` in the library.
+- All build properties live directly in the two `.csproj` files and are duplicated there. There is
+  **no** `Directory.Build.props` in this repository.
+- `TreatWarningsAsErrors` is enabled in both projects, so every warning breaks the build, NuGet
+  warnings (`NU****`) from restore included. A clean build reports zero warnings, keep it that way.
 - `NU1803` (HTTP source usage during restore) is the one warning suppressed via `NoWarn`. Fix
   warnings instead of extending that list. `NuGetAudit` and `NuGetAuditMode=all` are on, so a
   vulnerable transitive package fails the build too.
@@ -51,10 +66,17 @@ dotnet build src/GoogleDriveExample.sln
   them answers 404 for public packages, restore fails with `NU1301`. Then build with an explicit
   source:
   `dotnet build src/GoogleDriveExample.sln --source https://api.nuget.org/v3/index.json`.
-- There are no tests and there is no runnable demo project. Every public method except the two event
-  argument classes needs an authenticated `DriveService`, which means a Google account, a client id,
-  a client secret and a consent in the browser. A behaviour change that touches the Drive calls can
-  therefore not be verified from here, say so instead of claiming a successful run.
+- Tests are MSTest, in the single test project `src/GoogleDriveExample.Tests`, which follows the same
+  package set as the sibling repositories: `Microsoft.NET.Test.Sdk`, `MSTest.TestAdapter`,
+  `MSTest.TestFramework`, `coverlet.collector` and `GitVersion.MsBuild`. `dotnet test` runs 11 tests,
+  they need no network, no Google account and no fixture outside the repository. Never claim a test
+  run happened without running it.
+- The tests cover what works without Google, which is the two event argument classes and the MIME
+  type lookup. `GetMimeType` is `internal` for exactly that reason and the library grants access with
+  an `InternalsVisibleTo` item. Everything else needs an authenticated `DriveService`, which means a
+  Google account, a client id, a client secret and a consent in the browser. A behaviour change that
+  touches the Drive calls can therefore not be verified from here, say so instead of claiming a
+  successful run.
 
 ## Code conventions
 

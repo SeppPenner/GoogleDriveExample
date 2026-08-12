@@ -285,11 +285,12 @@ public sealed class CustomGDriveService : ICustomGDriveService
     }
 
     /// <summary>
-    /// Gets the MIME type.
+    /// Gets the MIME type. Internal because it is the only part of this class that works without an
+    /// authenticated <see cref="DriveService"/>, which is what makes it testable.
     /// </summary>
     /// <param name="fileName">The file name.</param>
     /// <returns>The MIME type.</returns>
-    private static string GetMimeType(string fileName)
+    internal static string GetMimeType(string fileName)
     {
         var extension = Path.GetExtension(fileName);
 
